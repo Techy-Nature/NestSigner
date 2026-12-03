@@ -12,11 +12,9 @@ import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.util.DisplayMetrics;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -70,7 +68,7 @@ final class ExtractScreen {
 
     private final TextView appName, appInfo, unzipName, errorText;
     private final Button chooseAppButton, saveApkButton, saveBundleButton, saveFolderButton;
-    private final Button pickApkButton, unzipButton, resultSignButton;
+    private final Button pickApkButton, findApkButton, unzipButton, resultSignButton;
     private final View splitGroup, accessGroup, resultCard;
     private final TextView resultTitle, resultText, resultNote;
 
@@ -99,6 +97,7 @@ final class ExtractScreen {
         saveFolderButton = find(R.id.extract_save_folder);
         unzipName = find(R.id.extract_unzip_name);
         pickApkButton = find(R.id.extract_pick_apk);
+        findApkButton = find(R.id.extract_find_apks);
         unzipButton = find(R.id.extract_unzip_button);
         accessGroup = find(R.id.extract_access_group);
         errorText = find(R.id.extract_error_text);
@@ -113,6 +112,9 @@ final class ExtractScreen {
         saveBundleButton.setOnClickListener(v -> saveApp(REQ_SAVE_APP_BUNDLE));
         saveFolderButton.setOnClickListener(v -> saveApp(REQ_PICK_APP_FOLDER));
         pickApkButton.setOnClickListener(v -> pickUnzipApk());
+        findApkButton.setOnClickListener(v -> {
+            if (!busy) ApkFinderDialog.show(activity, this::useFoundApk);
+        });
         unzipButton.setOnClickListener(v -> onUnzipClicked());
         find(R.id.extract_access_button).setOnClickListener(v -> {
             if (!Ui.requestAllFilesAccess(activity)) {
@@ -197,16 +199,7 @@ final class ExtractScreen {
             }
         });
         dialog.show();
-        if (dialog.getWindow() != null) {
-            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-            // A fixed height keeps the dialog from jumping around while searching
-            DisplayMetrics dm = activity.getResources().getDisplayMetrics();
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
-            lp.copyFrom(dialog.getWindow().getAttributes());
-            lp.width = (int) Math.min(dm.widthPixels * 0.92f, 560 * dm.density);
-            lp.height = (int) (dm.heightPixels * 0.8f);
-            dialog.getWindow().setAttributes(lp);
-        }
+        Ui.sizeListDialog(activity, dialog);
     }
 
     private void setApp(InstalledApps.App a) {
@@ -417,6 +410,16 @@ final class ExtractScreen {
         start(i, REQ_PICK_UNZIP_APK);
     }
 
+    /** An APK chosen from "Find APKs on this phone…". */
+    private void useFoundApk(File apk) {
+        if (busy) return;
+        showError(null);
+        unzipUri = Uri.fromFile(apk);
+        unzipInputName = apk.getName();
+        unzipName.setText(unzipInputName);
+        refreshAccessOffer();
+    }
+
     private void onUnzipClicked() {
         if (busy) return;
         if (unzipUri == null) {
@@ -616,7 +619,7 @@ final class ExtractScreen {
     private void setBusy(boolean b, Button active, CharSequence text) {
         busy = b;
         for (Button btn : new Button[] {chooseAppButton, saveApkButton, saveBundleButton, saveFolderButton,
-                pickApkButton, unzipButton}) {
+                pickApkButton, findApkButton, unzipButton}) {
             btn.setEnabled(!b);
         }
         active.setText(text);

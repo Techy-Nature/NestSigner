@@ -8,6 +8,7 @@
     android:padding="16dp">
 
     <TextView
+        android:id="@+id/picker_title"
         style="@style/NestSigner.CardTitle"
         android:layout_marginBottom="12dp"
         android:text="@string/picker_title" />

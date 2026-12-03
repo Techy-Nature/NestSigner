@@ -28,6 +28,14 @@ Fill in a file name, a password, an alias and your name, tap **Create keystore**
 4. Pick the key (if the keystore has more than one) and enter its password if it's different.
 5. Tap **Sign APK** and pick where to save the signed copy. The original APK isn't changed.
 
+### Find APKs on this phone
+
+Not sure where an APK ended up? Tap **Find APKs on this phone…** (on the Sign tab, and under Unzip an APK on the Extract tab). NestSigner looks through phone storage and any SD card or USB drive and lists every `.apk` it finds, newest first, with its folder, date and size. Type in the search box to narrow it down by name or folder, then tap one to use it.
+
+- It needs **All files access** (Android 11 or newer), because Android's file picker can't list files across the whole phone. Without it, NestSigner offers to open the setting, and **APK file…** still works as before.
+- Hidden folders (names starting with a dot) and `Android/data` and `Android/obb`, which hold other apps' private files, are skipped.
+- On phones with a huge number of files, it stops after 2,000 APKs or 50,000 folders and shows what it found.
+
 ### Unzipped APK folders
 
 If you unzipped an APK and edited files inside (assets, images, and so on), tap **Unzipped folder…** and pick that folder. NestSigner zips it back up, aligns it and signs it in one step:
@@ -134,6 +142,7 @@ A push that doesn't change `versionName` still builds the APK (download it from 
 app/src/main/java/io/github/techynature/nestsigner/
 ├── MainActivity.java          Mode switch and the "Make a key" screen
 ├── SignScreen.java            The "Sign an APK" screen
+├── ApkFinderDialog.java       "Find APKs on this phone…" and its searchable list
 ├── ExtractScreen.java         The "Extract" screen
 ├── InstalledApps.java         Finds installed apps and their APK files
 ├── SafFolder.java             Lists files in a folder picked with the system picker
@@ -150,6 +159,7 @@ app/src/main/java/io/github/techynature/nestsigner/
     ├── ApkSigning.java        Aligns, signs and verifies APKs with apksig
     ├── FolderPacker.java      Packs an unzipped APK folder back into an APK
     ├── ApkUnpacker.java       Unzips an APK into a folder, safely
+    ├── ApkFinder.java         Walks storage folders looking for .apk files
     ├── ApkBundle.java         Writes a split app's APKs into one .apks file
     └── Der.java               Tiny ASN.1/DER encoder
 ```

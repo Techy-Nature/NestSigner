@@ -138,6 +138,18 @@ final class Ui {
 
     // ---------- error reporting ----------
 
+    /** Gives a list dialog (app or APK picker) a fixed size so it doesn't jump around while searching. */
+    static void sizeListDialog(Activity activity, AlertDialog dialog) {
+        if (dialog.getWindow() == null) return;
+        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        android.util.DisplayMetrics dm = activity.getResources().getDisplayMetrics();
+        android.view.WindowManager.LayoutParams lp = new android.view.WindowManager.LayoutParams();
+        lp.copyFrom(dialog.getWindow().getAttributes());
+        lp.width = (int) Math.min(dm.widthPixels * 0.92f, 560 * dm.density);
+        lp.height = (int) (dm.heightPixels * 0.8f);
+        dialog.getWindow().setAttributes(lp);
+    }
+
     /** A popup with the friendly message plus technical details the user can copy and share. */
     static void showProblem(Activity activity, String title, String message, Throwable t) {
         if (activity.isFinishing()) return;

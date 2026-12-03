@@ -283,6 +283,11 @@
                         android:layout_weight="1"
                         android:text="@string/choose_folder" />
                 </LinearLayout>
+                <Button
+                    android:id="@+id/sign_find_apks"
+                    style="@style/NestSigner.Button.Secondary"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/find_apks" />
                 <TextView style="@style/NestSigner.Helper" android:text="@string/helper_apk" />
 
                 <LinearLayout
@@ -488,6 +493,12 @@
                     style="@style/NestSigner.Button.Secondary"
                     android:layout_marginTop="12dp"
                     android:text="@string/choose_apk" />
+
+                <Button
+                    android:id="@+id/extract_find_apks"
+                    style="@style/NestSigner.Button.Secondary"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/find_apks" />
 
                 <Button
                     android:id="@+id/extract_unzip_button"
