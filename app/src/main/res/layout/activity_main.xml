@@ -51,6 +51,11 @@
                 android:id="@+id/tab_sign"
                 style="@style/NestSigner.Tab"
                 android:text="@string/tab_sign" />
+
+            <TextView
+                android:id="@+id/tab_extract"
+                style="@style/NestSigner.Tab"
+                android:text="@string/tab_extract" />
         </LinearLayout>
 
         <!-- ===================== MAKE A KEY ===================== -->
@@ -405,6 +410,143 @@
                     style="@style/NestSigner.Button.Secondary"
                     android:layout_marginTop="16dp"
                     android:text="@string/sign_another" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- ===================== EXTRACT ===================== -->
+        <LinearLayout
+            android:id="@+id/extract_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <!-- From an installed app -->
+            <LinearLayout style="@style/NestSigner.Card">
+                <TextView style="@style/NestSigner.CardTitle" android:text="@string/section_installed" />
+                <TextView style="@style/NestSigner.Helper" android:layout_marginTop="0dp"
+                    android:text="@string/helper_installed" />
+
+                <TextView
+                    android:id="@+id/extract_app_name"
+                    style="@style/NestSigner.Chosen"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/nothing_chosen" />
+                <TextView
+                    android:id="@+id/extract_app_info"
+                    style="@style/NestSigner.Helper"
+                    android:textIsSelectable="true"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/extract_choose_app"
+                    style="@style/NestSigner.Button.Secondary"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/choose_app" />
+
+                <Button
+                    android:id="@+id/extract_save_apk"
+                    style="@style/NestSigner.Button.Primary"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/save_apk"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/extract_split_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <Button
+                        android:id="@+id/extract_save_bundle"
+                        style="@style/NestSigner.Button.Primary"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/save_bundle" />
+                    <Button
+                        android:id="@+id/extract_save_folder"
+                        style="@style/NestSigner.Button.Secondary"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/save_split_folder" />
+                    <TextView style="@style/NestSigner.Helper" android:text="@string/helper_split" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Unzip an APK file -->
+            <LinearLayout style="@style/NestSigner.Card">
+                <TextView style="@style/NestSigner.CardTitle" android:text="@string/section_unzip" />
+                <TextView style="@style/NestSigner.Helper" android:layout_marginTop="0dp"
+                    android:text="@string/helper_unzip" />
+
+                <TextView
+                    android:id="@+id/extract_unzip_name"
+                    style="@style/NestSigner.Chosen"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/nothing_chosen" />
+
+                <Button
+                    android:id="@+id/extract_pick_apk"
+                    style="@style/NestSigner.Button.Secondary"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/choose_apk" />
+
+                <Button
+                    android:id="@+id/extract_unzip_button"
+                    style="@style/NestSigner.Button.Primary"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/unzip" />
+
+                <LinearLayout
+                    android:id="@+id/extract_access_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <Button
+                        android:id="@+id/extract_access_button"
+                        style="@style/NestSigner.Button.Secondary"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/allow_access" />
+                    <TextView style="@style/NestSigner.Helper" android:text="@string/helper_access_unzip" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/extract_error_text"
+                style="@style/NestSigner.Error" />
+
+            <!-- Result -->
+            <LinearLayout
+                android:id="@+id/extract_result_card"
+                style="@style/NestSigner.Card"
+                android:background="@drawable/result_bg"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/extract_result_title"
+                    style="@style/NestSigner.CardTitle"
+                    android:textColor="@color/accent"
+                    android:text="@string/extracted_title" />
+
+                <TextView
+                    android:id="@+id/extract_result_text"
+                    style="@style/NestSigner.Mono" />
+
+                <TextView
+                    android:id="@+id/extract_result_note"
+                    style="@style/NestSigner.Helper"
+                    android:layout_marginTop="12dp" />
+
+                <Button
+                    android:id="@+id/extract_result_sign"
+                    style="@style/NestSigner.Button.Secondary"
+                    android:layout_marginTop="16dp"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/extract_again_button"
+                    style="@style/NestSigner.Button.Secondary"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/extract_another" />
             </LinearLayout>
         </LinearLayout>
 

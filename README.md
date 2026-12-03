@@ -1,6 +1,6 @@
 # NestSigner
 
-A small Android app that makes `.jks` signing keys **and signs APKs** with them. No terminal, no Android Studio, and no permissions required.
+A small Android app that makes `.jks` signing keys, **signs APKs** with them, and **extracts APKs**: from apps installed on the device, or by unzipping an APK to edit it. No terminal, no Android Studio, and no permissions required.
 
 ## Download
 
@@ -44,6 +44,28 @@ A `.zip` holding a single APK also works: NestSigner signs the APK inside.
 Signing uses Google's [apksig](https://android.googlesource.com/platform/tools/apksig/) library, the same engine as the SDK's `apksigner` and Android Studio. APKs are zip-aligned and get v1 (JAR), v2 and v3 signatures, and the result is verified before it's saved.
 
 Keystores it can open: **JKS** (from NestSigner, `keytool`, Android Studio and others), **PKCS12** (`.p12`, `.pfx`, and modern `.keystore` files) and **BKS**. JCEKS isn't supported.
+
+## Extract
+
+The **Extract** tab has two tools.
+
+### From an installed app
+
+Tap **Choose app…**, search or scroll, and pick an app. NestSigner shows its package name, version, size, and whether it's one APK or split into several.
+
+- **One APK:** tap **Save APK** and pick where to save it. When it's saved, **Sign this APK** opens it on the Sign tab.
+- **Split app** (a `base.apk` plus `split_*.apk` files, common for apps from Google Play): tap **Save as .apks** for one file that split-APK installers can install, or **Save all to a folder…** to get each APK as its own file in a new folder.
+
+The copies are exact, so they're still signed with the app developer's key. Only apps with a home screen icon are listed; listing every package on the device would need an extra permission.
+
+### Unzip an APK
+
+Choose an APK file and tap **Unzip to a folder…**, then pick where. NestSigner makes a new folder there named after the APK (it never writes into an existing folder) and unzips everything into it. Edit what you need, then tap **Sign this folder**, or later pick the folder with **Unzipped folder…** on the Sign tab.
+
+- Entries whose names would land outside the folder are left out.
+- Phone storage can't keep two files whose names differ only in upper and lower case, or names with characters like `?` or `:`. NestSigner lists any such files, because signing the folder then can't rebuild that APK exactly.
+- With **All files access** on, the folder is written directly, which is much faster for big APKs like games.
+- A bundle of split APKs (`.apks`, `.xapk`) isn't one APK: unzip it with a file manager and pick the APK inside.
 
 Everything runs on the device. Nothing is uploaded, and the app has no internet permission. The only permission it can ask for is the optional All files access described above.
 
@@ -112,7 +134,10 @@ A push that doesn't change `versionName` still builds the APK (download it from 
 app/src/main/java/io/github/techynature/nestsigner/
 ├── MainActivity.java          Mode switch and the "Make a key" screen
 ├── SignScreen.java            The "Sign an APK" screen
+├── ExtractScreen.java         The "Extract" screen
+├── InstalledApps.java         Finds installed apps and their APK files
 ├── SafFolder.java             Lists files in a folder picked with the system picker
+├── TreeWriter.java            Makes a new folder in a picked folder and writes files into it
 ├── Ui.java                    Shared view helpers
 └── core/
     ├── KeystoreFactory.java   Generates the key, certificate and file in one call
@@ -124,6 +149,8 @@ app/src/main/java/io/github/techynature/nestsigner/
     ├── KeystoreException.java Friendly errors (wrong password, unsupported file…)
     ├── ApkSigning.java        Aligns, signs and verifies APKs with apksig
     ├── FolderPacker.java      Packs an unzipped APK folder back into an APK
+    ├── ApkUnpacker.java       Unzips an APK into a folder, safely
+    ├── ApkBundle.java         Writes a split app's APKs into one .apks file
     └── Der.java               Tiny ASN.1/DER encoder
 ```
 

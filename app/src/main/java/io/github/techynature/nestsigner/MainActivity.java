@@ -33,11 +33,15 @@ public class MainActivity extends Activity {
     private static final int REQ_SAVE_KEYSTORE = 42;
     private static final int MIN_PASSWORD = 6;
     private static final String STATE_MODE = "mode";
+    private static final int MODE_CREATE = 0;
+    private static final int MODE_SIGN = 1;
+    private static final int MODE_EXTRACT = 2;
 
     private ScrollView root;
-    private TextView tabCreate, tabSign;
-    private View createSection, signSection;
+    private TextView tabCreate, tabSign, tabExtract;
+    private View createSection, signSection, extractSection;
     private SignScreen signScreen;
+    private ExtractScreen extractScreen;
 
     private EditText fileName, storePw, storePw2, alias, keyPw, keyPw2;
     private EditText cn, ou, org, city, state, country, years;
@@ -48,7 +52,7 @@ public class MainActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private String lastDetails = "";
-    private boolean signMode;
+    private int mode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,8 +63,10 @@ public class MainActivity extends Activity {
         root = findViewById(R.id.root);
         tabCreate = findViewById(R.id.tab_create);
         tabSign = findViewById(R.id.tab_sign);
+        tabExtract = findViewById(R.id.tab_extract);
         createSection = findViewById(R.id.create_section);
         signSection = findViewById(R.id.sign_section);
+        extractSection = findViewById(R.id.extract_section);
 
         fileName = findViewById(R.id.file_name);
         storePw = findViewById(R.id.store_pw);
@@ -83,12 +89,26 @@ public class MainActivity extends Activity {
         resultText = findViewById(R.id.result_text);
 
         signScreen = new SignScreen(this, root);
+        extractScreen = new ExtractScreen(this, root, new ExtractScreen.Listener() {
+            @Override
+            public void signApk(Uri uri, String name) {
+                signScreen.useApk(uri, name);
+                setMode(MODE_SIGN);
+            }
+
+            @Override
+            public void signFolder(Uri treeUri, String docId, String name) {
+                signScreen.useFolder(treeUri, docId, name);
+                setMode(MODE_SIGN);
+            }
+        });
 
         applyInsets();
 
-        tabCreate.setOnClickListener(v -> setMode(false));
-        tabSign.setOnClickListener(v -> setMode(true));
-        setMode(savedInstanceState != null && savedInstanceState.getBoolean(STATE_MODE));
+        tabCreate.setOnClickListener(v -> setMode(MODE_CREATE));
+        tabSign.setOnClickListener(v -> setMode(MODE_SIGN));
+        tabExtract.setOnClickListener(v -> setMode(MODE_EXTRACT));
+        setMode(savedInstanceState != null ? savedInstanceState.getInt(STATE_MODE, MODE_CREATE) : MODE_CREATE);
 
         samePw.setOnCheckedChangeListener((b, checked) ->
                 keyPwGroup.setVisibility(checked ? View.GONE : View.VISIBLE));
@@ -113,20 +133,23 @@ public class MainActivity extends Activity {
         super.onResume();
         // The user may be coming back from the All files access setting
         signScreen.refreshAccessOffer();
+        extractScreen.refreshAccessOffer();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putBoolean(STATE_MODE, signMode);
+        outState.putInt(STATE_MODE, mode);
     }
 
-    private void setMode(boolean sign) {
-        signMode = sign;
-        createSection.setVisibility(sign ? View.GONE : View.VISIBLE);
-        signSection.setVisibility(sign ? View.VISIBLE : View.GONE);
-        styleTab(tabCreate, !sign);
-        styleTab(tabSign, sign);
+    private void setMode(int m) {
+        mode = m;
+        createSection.setVisibility(m == MODE_CREATE ? View.VISIBLE : View.GONE);
+        signSection.setVisibility(m == MODE_SIGN ? View.VISIBLE : View.GONE);
+        extractSection.setVisibility(m == MODE_EXTRACT ? View.VISIBLE : View.GONE);
+        styleTab(tabCreate, m == MODE_CREATE);
+        styleTab(tabSign, m == MODE_SIGN);
+        styleTab(tabExtract, m == MODE_EXTRACT);
         root.scrollTo(0, 0);
     }
 
@@ -239,6 +262,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (signScreen.handleResult(requestCode, resultCode, data)) return;
+        if (extractScreen.handleResult(requestCode, resultCode, data)) return;
         if (requestCode != REQ_SAVE_KEYSTORE) return;
         if (resultCode != RESULT_OK || data == null || data.getData() == null) {
             Toast.makeText(this, "Save cancelled", Toast.LENGTH_SHORT).show();

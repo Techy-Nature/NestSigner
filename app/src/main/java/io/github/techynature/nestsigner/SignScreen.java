@@ -9,7 +9,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
-import android.provider.Settings;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -62,6 +61,8 @@ final class SignScreen {
     // The input is either an APK/zip file (apkUri) or an unzipped APK folder (folderUri)
     private Uri apkUri;
     private Uri folderUri;
+    // A folder inside folderUri (set when Extract made it), or null for folderUri itself
+    private String folderDocId;
     private String inputName;
     private byte[] keystoreBytes;
     private KeystoreLoader.Opened opened;
@@ -117,25 +118,47 @@ final class SignScreen {
     }
 
     private void requestAllFilesAccess() {
-        if (Build.VERSION.SDK_INT < 30) return;
-        try {
-            activity.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                    Uri.parse("package:" + activity.getPackageName())));
-        } catch (Exception e) {
-            try {
-                activity.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-            } catch (Exception e2) {
-                showError("Couldn't open the All files access setting on this device.");
-            }
+        if (Build.VERSION.SDK_INT >= 30 && !Ui.requestAllFilesAccess(activity)) {
+            showError("Couldn't open the All files access setting on this device.");
         }
     }
 
     private void clearInput() {
         apkUri = null;
         folderUri = null;
+        folderDocId = null;
         inputName = null;
         apkName.setText(R.string.nothing_chosen);
         refreshAccessOffer();
+    }
+
+    // ---------- handed over from the Extract screen ----------
+
+    /** Starts over with an APK that Extract just saved. */
+    void useApk(Uri uri, String name) {
+        resetResult();
+        clearInput();
+        apkUri = uri;
+        inputName = name;
+        apkName.setText(name);
+        showError(null);
+    }
+
+    /** Starts over with a folder that Extract just unzipped an APK into ({@code docId} inside {@code treeUri}). */
+    void useFolder(Uri treeUri, String docId, String name) {
+        resetResult();
+        clearInput();
+        folderUri = treeUri;
+        folderDocId = docId;
+        inputName = name;
+        apkName.setText(activity.getString(R.string.folder_chosen, name));
+        showError(null);
+        refreshAccessOffer();
+    }
+
+    private void resetResult() {
+        resultCard.setVisibility(View.GONE);
+        signButton.setVisibility(View.VISIBLE);
     }
 
     // ---------- picking ----------
@@ -328,6 +351,7 @@ final class SignScreen {
         }
         final Uri sourceFile = apkUri;
         final Uri sourceFolder = folderUri;
+        final String sourceFolderDoc = folderDocId;
         final String alias = selectedAlias();
         final char[] kp = keyPassword();
         final KeystoreLoader.Opened ks = opened;
@@ -346,7 +370,7 @@ final class SignScreen {
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("No temp space.");
                 if (sourceFolder != null) {
                     step = "reading the folder";
-                    List<FolderPacker.Item> items = SafFolder.list(activity, sourceFolder);
+                    List<FolderPacker.Item> items = SafFolder.list(activity, sourceFolder, sourceFolderDoc);
                     step = "packing the folder";
                     packed = FolderPacker.pack(items, in, (done, total) -> main.post(() ->
                             signButton.setText(activity.getString(R.string.packing_progress, done, total))));

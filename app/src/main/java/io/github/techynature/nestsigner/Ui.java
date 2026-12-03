@@ -5,10 +5,12 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
 import android.view.ViewParent;
@@ -22,7 +24,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-/** Small helpers shared by both screens. */
+/** Small helpers shared by the screens. */
 final class Ui {
 
     private Ui() {}
@@ -60,29 +62,67 @@ final class Ui {
      */
     static void writeToDocument(Context ctx, File source, Uri target) throws IOException {
         long expected = source.length();
-        OutputStream out = null;
-        IOException firstFailure = null;
-        for (String mode : new String[] {"w", "rwt", "wt"}) {
-            try {
-                out = ctx.getContentResolver().openOutputStream(target, mode);
-                if (out != null) break;
-            } catch (Exception e) {
-                if (firstFailure == null) firstFailure = new IOException("Couldn't open the save location (" + mode + ")", e);
-            }
-        }
-        if (out == null) {
-            throw firstFailure != null ? firstFailure : new IOException("The file picker gave no place to save.");
-        }
-        try (InputStream in = new FileInputStream(source); OutputStream o = out) {
+        try (InputStream in = new FileInputStream(source); OutputStream o = openForWrite(ctx, target)) {
             byte[] buf = new byte[64 * 1024];
             int n;
             while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
             o.flush();
         }
+        checkSaved(ctx, target, expected);
+    }
+
+    /** Opens a document the user picked for writing, trying the modes different providers accept. */
+    static OutputStream openForWrite(Context ctx, Uri target) throws IOException {
+        IOException firstFailure = null;
+        for (String mode : new String[] {"w", "rwt", "wt"}) {
+            try {
+                OutputStream out = ctx.getContentResolver().openOutputStream(target, mode);
+                if (out != null) return out;
+            } catch (Exception e) {
+                if (firstFailure == null) firstFailure = new IOException("Couldn't open the save location (" + mode + ")", e);
+            }
+        }
+        throw firstFailure != null ? firstFailure : new IOException("The file picker gave no place to save.");
+    }
+
+    /** Checks that a saved document has the size it should, when its provider reports sizes. */
+    static void checkSaved(Context ctx, Uri target, long expected) throws IOException {
         long written = documentSize(ctx, target);
         if (written >= 0 && written != expected) {
             throw new IOException("Saved file is " + written + " bytes but should be " + expected
                     + ". The storage location may not have accepted it.");
+        }
+    }
+
+    /** Sizes like "4.2 MB", for showing to the user. */
+    static String formatSize(long bytes) {
+        if (bytes < 1024) return bytes + " bytes";
+        double v = bytes;
+        String[] units = {"KB", "MB", "GB"};
+        int u = -1;
+        while (v >= 1024 && u < units.length - 1) {
+            v /= 1024;
+            u++;
+        }
+        return String.format(java.util.Locale.getDefault(), v < 10 ? "%.1f %s" : "%.0f %s", v, units[u]);
+    }
+
+    // ---------- All files access ----------
+
+    /** Opens the "All files access" setting for NestSigner. Returns false if the device has no such screen. */
+    static boolean requestAllFilesAccess(Activity activity) {
+        if (Build.VERSION.SDK_INT < 30) return false;
+        try {
+            activity.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + activity.getPackageName())));
+            return true;
+        } catch (Exception e) {
+            try {
+                activity.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                return true;
+            } catch (Exception e2) {
+                return false;
+            }
         }
     }
 
