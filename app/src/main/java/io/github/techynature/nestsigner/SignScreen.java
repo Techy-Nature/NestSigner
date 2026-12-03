@@ -89,6 +89,14 @@ final class SignScreen {
 
         find(R.id.sign_pick_apk).setOnClickListener(v -> pickApk());
         find(R.id.sign_pick_folder).setOnClickListener(v -> pickFolder());
+        find(R.id.sign_find_apks).setOnClickListener(v -> ApkFinderDialog.show(activity, apk -> {
+            resetResult();
+            clearInput();
+            apkUri = Uri.fromFile(apk);
+            inputName = apk.getName();
+            apkName.setText(inputName);
+            showError(null);
+        }));
         find(R.id.sign_pick_ks).setOnClickListener(v -> pickKeystore());
         unlockButton.setOnClickListener(v -> unlock());
         samePw.setOnCheckedChangeListener((b, checked) ->
