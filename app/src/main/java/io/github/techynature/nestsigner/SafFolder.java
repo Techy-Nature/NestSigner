@@ -30,7 +30,7 @@ import io.github.techynature.nestsigner.core.FolderPacker;
 final class SafFolder {
 
     private static final int MAX_FILES = 200_000;
-    private static final String EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents";
+    static final String EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents";
 
     private SafFolder() {}
 
@@ -54,23 +54,36 @@ final class SafFolder {
 
     /** Lists the folder's files, reading directly when allowed and falling back to the picker service. */
     static List<FolderPacker.Item> list(Context ctx, Uri treeUri) throws IOException {
-        File direct = directPath(treeUri);
+        return list(ctx, treeUri, null);
+    }
+
+    /**
+     * Lists the files of one folder inside a picked folder ({@code docId}), or of the picked folder
+     * itself when {@code docId} is null. Used when Extract made a new folder inside the picked one.
+     */
+    static List<FolderPacker.Item> list(Context ctx, Uri treeUri, String docId) throws IOException {
+        String start = docId != null ? docId : DocumentsContract.getTreeDocumentId(treeUri);
+        File direct = directPath(treeUri, start);
         if (direct != null) return listDirect(direct);
-        return listViaProvider(ctx, treeUri);
+        return listViaProvider(ctx, treeUri, start);
     }
 
     /** Whether the next {@link #list} will read storage directly. */
     static boolean willReadDirectly(Uri treeUri) {
-        return directPath(treeUri) != null;
+        return directPath(treeUri, null) != null;
     }
 
     // ---------- direct reading ----------
 
-    /** Maps a picked folder on internal storage or an SD card to a real path, if we may read it. */
-    private static File directPath(Uri treeUri) {
+    /**
+     * Maps a folder on internal storage or an SD card to a real path, if we may read it.
+     * {@code docId} is a folder inside the picked one, or null for the picked folder itself.
+     */
+    static File directPath(Uri treeUri, String docId) {
         if (!hasAllFilesAccess() || !EXTERNAL_STORAGE_AUTHORITY.equals(treeUri.getAuthority())) return null;
         try {
-            String id = DocumentsContract.getTreeDocumentId(treeUri); // e.g. "primary:Projects/apk"
+            // e.g. "primary:Projects/apk"
+            String id = docId != null ? docId : DocumentsContract.getTreeDocumentId(treeUri);
             int colon = id.indexOf(':');
             if (colon < 0) return null;
             String volume = id.substring(0, colon);
@@ -83,6 +96,14 @@ final class SafFolder {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /**
+     * The document id the storage service gives {@code name} inside the folder {@code parentId},
+     * for folders reached directly (internal storage and SD cards use "volume:relative/path").
+     */
+    static String childDocumentId(String parentId, String name) {
+        return parentId.endsWith(":") || parentId.endsWith("/") ? parentId + name : parentId + "/" + name;
     }
 
     private static List<FolderPacker.Item> listDirect(File root) throws IOException {
@@ -118,12 +139,12 @@ final class SafFolder {
 
     // ---------- through the picker's storage service ----------
 
-    private static List<FolderPacker.Item> listViaProvider(Context ctx, Uri treeUri) throws IOException {
+    private static List<FolderPacker.Item> listViaProvider(Context ctx, Uri treeUri, String startId) throws IOException {
         ContentResolver cr = ctx.getContentResolver();
         List<FolderPacker.Item> items = new ArrayList<>();
 
         Deque<String[]> pending = new ArrayDeque<>(); // {documentId, relative path prefix}
-        pending.push(new String[] {DocumentsContract.getTreeDocumentId(treeUri), ""});
+        pending.push(new String[] {startId, ""});
         String[] columns = {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -167,7 +188,7 @@ final class SafFolder {
         return items;
     }
 
-    private static final long[] BACKOFF_MS = {250, 750, 1500, 3000, 5000};
+    static final long[] BACKOFF_MS = {250, 750, 1500, 3000, 5000};
 
     /** The storage service can drop out under heavy use and restart; wait and try again. */
     private static InputStream openWithRetry(ContentResolver cr, Uri uri, String path) throws IOException {
@@ -200,13 +221,13 @@ final class SafFolder {
         throw new IOException("Couldn't list the folder: No content provider", last);
     }
 
-    private static boolean isTransient(Throwable e) {
+    static boolean isTransient(Throwable e) {
         String m = String.valueOf(e.getMessage());
         return m.contains("No content provider") || m.contains("dead") || m.contains("Binder")
                 || e instanceof IllegalStateException;
     }
 
-    private static void sleep(long ms) {
+    static void sleep(long ms) {
         try {
             Thread.sleep(ms);
         } catch (InterruptedException ie) {

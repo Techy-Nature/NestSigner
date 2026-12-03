@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "Choose app…" list on the Extract screen. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/card_bg"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        style="@style/NestSigner.CardTitle"
+        android:layout_marginBottom="12dp"
+        android:text="@string/picker_title" />
+
+    <EditText
+        android:id="@+id/picker_search"
+        style="@style/NestSigner.Field"
+        android:hint="@string/picker_search"
+        android:imeOptions="actionSearch"
+        android:importantForAutofill="no"
+        android:inputType="text" />
+
+    <ListView
+        android:id="@+id/picker_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:divider="@color/stroke"
+        android:dividerHeight="1dp"
+        android:scrollbarStyle="outsideOverlay" />
+
+    <TextView
+        android:id="@+id/picker_empty"
+        style="@style/NestSigner.Helper"
+        android:layout_marginTop="16dp"
+        android:gravity="center"
+        android:text="@string/picker_none"
+        android:visibility="gone" />
+</LinearLayout>

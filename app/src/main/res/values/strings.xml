@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NestSigner</string>
-    <string name="tagline">Make Android signing keys and sign APKs. No terminal, no Android Studio.</string>
+    <string name="tagline">Make Android signing keys, sign APKs and pull them apart. No terminal, no Android Studio.</string>
 
     <string name="tab_create">Make a key</string>
     <string name="tab_sign">Sign an APK</string>
+    <string name="tab_extract">Extract</string>
 
     <!-- Make a key -->
     <string name="section_keystore">Keystore file</string>
@@ -66,6 +67,39 @@
     <string name="signed_title">APK signed</string>
     <string name="signed_note">The signature was checked after signing. To update an installed app, it must be signed with the same key as before.</string>
     <string name="sign_another">Sign another</string>
+
+    <!-- Extract -->
+    <string name="section_installed">From an installed app</string>
+    <string name="helper_installed">Save a copy of an app that\'s on this device. Apps without a home screen icon aren\'t listed.</string>
+    <string name="choose_app">Choose app…</string>
+    <string name="loading_apps">Loading apps…</string>
+    <string name="picker_title">Choose an app</string>
+    <string name="picker_search">Search by name or package</string>
+    <string name="picker_none">No apps match.</string>
+    <string name="split_badge">split</string>
+    <string name="save_apk">Save APK</string>
+    <string name="save_bundle">Save as .apks</string>
+    <string name="save_split_folder">Save all to a folder…</string>
+    <string name="helper_split">This app is split into several APKs that only install together. A .apks file holds them all for split-APK installers. A folder gets each APK as its own file.</string>
+    <string name="saving">Saving…</string>
+    <string name="saving_progress">Saving %1$d%%…</string>
+    <string name="section_unzip">Unzip an APK</string>
+    <string name="helper_unzip">Unzips an APK into a new folder inside the one you pick, so you can change its files. Then sign the folder under Sign an APK. Your APK isn\'t changed.</string>
+    <string name="unzip">Unzip to a folder…</string>
+    <string name="unzipping">Unzipping…</string>
+    <string name="unzipping_progress">Unzipping %1$d / %2$d…</string>
+    <string name="helper_access_unzip">Recommended for big APKs like games. NestSigner then writes the folder directly instead of through Android\'s file picker service. Optional; you can turn it off any time in Settings.</string>
+    <string name="extracted_title">Done</string>
+    <string name="saved_apk_title">APK saved</string>
+    <string name="saved_bundle_title">.apks saved</string>
+    <string name="saved_folder_title">APKs saved</string>
+    <string name="unzipped_title">APK unzipped</string>
+    <string name="note_saved_apk">This is an exact copy, still signed with the app developer\'s key. Sign it with your own key only if you\'ve changed it, and uninstall the original first: Android won\'t update an app with a different key.</string>
+    <string name="note_saved_split">These are exact copies, still signed with the app developer\'s key. To install them on another device, use a split-APK installer.</string>
+    <string name="note_unzipped">Old signature files in META-INF are dropped when the folder is signed again. Signing it needs the folder as it is: don\'t rename or move files you didn\'t mean to change.</string>
+    <string name="sign_this_apk">Sign this APK</string>
+    <string name="sign_this_folder">Sign this folder</string>
+    <string name="extract_another">Extract another</string>
 
     <string name="footer">Keys: RSA 2048 · SHA256withRSA · JKS. Signing: APK v1 + v2 + v3, aligned. Everything happens on this device; nothing is uploaded.</string>
 </resources>

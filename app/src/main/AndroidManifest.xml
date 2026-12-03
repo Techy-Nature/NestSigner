@@ -2,9 +2,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Optional, off until the user turns it on: lets "Unzipped folder" read big folders
-         directly instead of through the picker's storage service. Everything else uses the
+         (and Extract write them) directly instead of through the picker's storage service. Everything else uses the
          system file picker and needs no permissions. -->
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+
+    <!-- Lets Extract list apps that have a launcher icon (Android 11+ hides other apps by default).
+         This isn't a permission and doesn't need QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"
