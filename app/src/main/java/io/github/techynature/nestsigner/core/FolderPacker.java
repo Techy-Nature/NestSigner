@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.zip.CRC32;
@@ -69,15 +70,43 @@ public final class FolderPacker {
     public static int pack(List<Item> items, File outApk, Progress progress) throws PackException {
         String prefix = findApkRoot(items);
 
+        // Files Extract had to save under safe names go back under their real names
+        Map<String, String> renamed = readRenamed(items, prefix);
+        String renamedDir = RenamedFiles.DIR + "/";
+        Set<String> restored = new HashSet<>();
+
         List<Item> chosen = new ArrayList<>();
         List<String> names = new ArrayList<>();
         for (Item it : items) {
             String p = normalize(it.path());
             if (p == null || !p.startsWith(prefix)) continue;
             String name = p.substring(prefix.length());
+            if (name.startsWith(renamedDir)) {
+                String stored = name.substring(renamedDir.length());
+                String real = renamed.get(stored);
+                if (real == null) continue; // names.txt, README.txt
+                restored.add(stored);
+                name = real;
+            }
             if (name.isEmpty() || isOldSignatureFile(name)) continue;
             chosen.add(it);
             names.add(name);
+        }
+        if (restored.size() < renamed.size()) {
+            List<String> missing = new ArrayList<>();
+            for (Map.Entry<String, String> e : renamed.entrySet()) {
+                if (!restored.contains(e.getKey())) missing.add(RenamedFiles.DIR + "/" + e.getKey() + " (" + e.getValue() + ")");
+            }
+            throw new PackException("Some renamed files listed in " + RenamedFiles.MAP + " are missing, so the APK "
+                    + "would be incomplete and could crash: " + firstFew(missing)
+                    + ". Unzip the APK again with Extract to get them back.", null);
+        }
+        Set<String> seen = new HashSet<>();
+        for (String n : names) {
+            if (!seen.add(n)) {
+                throw new PackException("Two files in this folder would both be packed as " + n + ". "
+                        + "Remove the extra copy (check " + RenamedFiles.DIR + "/names.txt).", null);
+            }
         }
 
         checkNotDecompiled(items, prefix, chosen, names);
@@ -144,6 +173,46 @@ public final class FolderPacker {
             spill.delete();
         }
         return chosen.size();
+    }
+
+    /** Reads RenamedFiles.MAP if the folder has one: stored path (inside DIR) to real name. */
+    private static Map<String, String> readRenamed(List<Item> items, String prefix) throws PackException {
+        Item mapItem = null;
+        boolean hasDir = false;
+        for (Item it : items) {
+            String p = normalize(it.path());
+            if (p == null || !p.startsWith(prefix)) continue;
+            String name = p.substring(prefix.length());
+            if (name.equals(RenamedFiles.MAP)) mapItem = it;
+            else if (name.startsWith(RenamedFiles.DIR + "/")) hasDir = true;
+        }
+        if (mapItem == null) {
+            if (hasDir) {
+                throw new PackException("The folder " + RenamedFiles.DIR + " is here but its names.txt is missing, "
+                        + "so NestSigner can't tell what its files are really called. Unzip the APK again with Extract.", null);
+            }
+            return Collections.emptyMap();
+        }
+        Map<String, String> map;
+        try (InputStream in = mapItem.open()) {
+            map = RenamedFiles.read(in);
+        } catch (IOException e) {
+            throw new PackException("Couldn't read " + RenamedFiles.MAP + ". " + e.getMessage()
+                    + " Unzip the APK again with Extract.", e);
+        }
+        for (Map.Entry<String, String> e : map.entrySet()) {
+            String real = ApkUnpacker.safePath(e.getValue());
+            if (real == null || real.isEmpty() || !real.equals(e.getValue())) {
+                throw new PackException(RenamedFiles.MAP + " lists a name that isn't safe to pack: " + e.getValue(), null);
+            }
+        }
+        return map;
+    }
+
+    private static String firstFew(List<String> list) {
+        int show = Math.min(list.size(), 5);
+        String s = String.join(", ", list.subList(0, show));
+        return list.size() > show ? s + " and " + (list.size() - show) + " more" : s;
     }
 
     private static String friendlyCause(IOException e) {

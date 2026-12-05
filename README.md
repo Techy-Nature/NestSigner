@@ -71,7 +71,7 @@ The copies are exact, so they're still signed with the app developer's key. Only
 Choose an APK file and tap **Unzip to a folder…**, then pick where. NestSigner makes a new folder there named after the APK (it never writes into an existing folder) and unzips everything into it. Edit what you need, then tap **Sign this folder**, or later pick the folder with **Unzipped folder…** on the Sign tab.
 
 - Entries whose names would land outside the folder are left out.
-- Phone storage can't keep two files whose names differ only in upper and lower case, or names with characters like `?` or `:`. NestSigner lists any such files, because signing the folder then can't rebuild that APK exactly.
+- Phone storage can't keep two files whose names differ only in upper and lower case (like `res/hq.xml` and `res/HQ.xml`, common in shrunk apps), or names with characters like `?` or `:`. NestSigner saves such files in a `_renamed_by_nestsigner` folder under safe names, with a `names.txt` listing their real names. Signing the folder puts them back under their real names, so the whole APK is rebuilt. You can edit those files, but don't rename or delete them. Folders unzipped with NestSigner 1.6 or older are missing these files: unzip the APK again.
 - With **All files access** on, the folder is written directly, which is much faster for big APKs like games.
 - A bundle of split APKs (`.apks`, `.xapk`) isn't one APK: unzip it with a file manager and pick the APK inside.
 
@@ -159,6 +159,7 @@ app/src/main/java/io/github/techynature/nestsigner/
     ├── ApkSigning.java        Aligns, signs and verifies APKs with apksig
     ├── FolderPacker.java      Packs an unzipped APK folder back into an APK
     ├── ApkUnpacker.java       Unzips an APK into a folder, safely
+    ├── RenamedFiles.java      Keeps files storage can't name, and their real names
     ├── ApkFinder.java         Walks storage folders looking for .apk files
     ├── ApkBundle.java         Writes a split app's APKs into one .apks file
     └── Der.java               Tiny ASN.1/DER encoder

@@ -36,6 +36,7 @@ import java.util.Locale;
 
 import io.github.techynature.nestsigner.core.ApkBundle;
 import io.github.techynature.nestsigner.core.ApkUnpacker;
+import io.github.techynature.nestsigner.core.RenamedFiles;
 
 /**
  * The "Extract" screen. Two tools:
@@ -509,18 +510,29 @@ final class ExtractScreen {
                     .append(" left out because ").append(r.skipped.size() == 1 ? "its name points" : "their names point")
                     .append(" outside the folder: ").append(firstFew(r.skipped));
         }
-        if (!r.caseClashes.isEmpty()) {
-            note.append("\n\n").append(r.caseClashes.size()).append(r.caseClashes.size() == 1 ? " file was" : " files were")
-                    .append(" left out because another file has the same name apart from upper and lower case, ")
-                    .append("which phone storage can't keep apart: ").append(firstFew(r.caseClashes));
+        if (r.renamed() > 0) {
+            List<String> all = new ArrayList<>(r.caseClashes);
+            all.addAll(r.oddNames);
+            note.append("\n\n").append(r.renamed()).append(r.renamed() == 1 ? " file has a name" : " files have names")
+                    .append(" phone storage can't hold");
+            if (!r.caseClashes.isEmpty() && r.oddNames.isEmpty()) {
+                note.append(" (another file has the same name apart from upper and lower case)");
+            } else if (r.caseClashes.isEmpty()) {
+                note.append(" (characters storage doesn't allow)");
+            }
+            note.append(": ").append(firstFew(all)).append(". ")
+                    .append(r.renamed() == 1 ? "It's" : "They're")
+                    .append(" saved in the folder " + RenamedFiles.DIR + " under safe names, and signing the folder ")
+                    .append("puts ").append(r.renamed() == 1 ? "it" : "them")
+                    .append(" back under the real names, so the APK is rebuilt in full. ")
+                    .append("Don't rename or delete that folder.");
         }
-        if (!r.oddNames.isEmpty()) {
-            note.append("\n\n").append(r.oddNames.size()).append(r.oddNames.size() == 1 ? " file has" : " files have")
-                    .append(" characters in ").append(r.oddNames.size() == 1 ? "its name" : "their names")
-                    .append(" that phone storage may change: ").append(firstFew(r.oddNames));
+        if (!r.duplicates.isEmpty()) {
+            note.append("\n\nThe APK lists ").append(r.duplicates.size() == 1 ? "one file" : r.duplicates.size() + " files")
+                    .append(" twice, so only the first copy was kept: ").append(firstFew(r.duplicates)).append('.');
         }
         if (!r.isComplete()) {
-            note.append("\n\nBecause of this, signing the folder won't rebuild this APK exactly, and the result may not work.");
+            note.append("\n\nBecause of the left-out entries, signing the folder won't rebuild this APK exactly, and the result may not work.");
         }
         clearResultTargets();
         resultTreeUri = w.treeUri;
