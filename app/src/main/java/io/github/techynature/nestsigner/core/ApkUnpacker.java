@@ -6,9 +6,12 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
@@ -50,25 +53,42 @@ public final class ApkUnpacker {
         public final long bytes;
         /** Entries left out because their names would land outside the folder. */
         public final List<String> skipped;
+        /** Entries left out because the APK repeats the exact same name (the first copy is kept). */
+        public final List<String> duplicates;
         /**
-         * Entries left out because another file has the same name apart from upper/lower case.
-         * Phone storage can't hold both (shrunk apps sometimes have such names).
+         * Files whose name differs from another file's only in upper and lower case (shrunk apps
+         * often have these). Phone storage can't keep them apart, so they were saved in
+         * {@link RenamedFiles#DIR} and are put back under their real names when the folder is signed.
          */
         public final List<String> caseClashes;
-        /** Entries whose names have characters that phone storage may not allow. */
+        /**
+         * Files with characters that phone storage doesn't allow in names. Also saved in
+         * {@link RenamedFiles#DIR} and put back when signing.
+         */
         public final List<String> oddNames;
 
-        Result(int files, long bytes, List<String> skipped, List<String> caseClashes, List<String> oddNames) {
+        Result(int files, long bytes, List<String> skipped, List<String> duplicates,
+               List<String> caseClashes, List<String> oddNames) {
             this.files = files;
             this.bytes = bytes;
             this.skipped = skipped;
+            this.duplicates = duplicates;
             this.caseClashes = caseClashes;
             this.oddNames = oddNames;
         }
 
-        /** True if the folder holds every file of the APK under its own name. */
+        /** How many files were saved under safe names. */
+        public int renamed() {
+            return caseClashes.size() + oddNames.size();
+        }
+
+        /**
+         * True if signing the folder rebuilds every file of the APK under its own name. Renamed files
+         * count, because signing puts them back; exact repeats count too, since an APK can only
+         * hold one copy of each name.
+         */
         public boolean isComplete() {
-            return skipped.isEmpty() && caseClashes.isEmpty() && oddNames.isEmpty();
+            return skipped.isEmpty();
         }
     }
 
@@ -105,9 +125,12 @@ public final class ApkUnpacker {
             }
 
             List<String> skipped = new ArrayList<>();
+            List<String> duplicates = new ArrayList<>();
             List<String> clashes = new ArrayList<>();
             List<String> odd = new ArrayList<>();
-            Set<String> written = new HashSet<>();
+            Set<String> exact = new HashSet<>();
+            CaseFolder folder = new CaseFolder();
+            Map<String, String> renamed = new LinkedHashMap<>();
             byte[] buf = new byte[64 * 1024];
             int files = 0;
             long bytes = 0;
@@ -124,15 +147,24 @@ public final class ApkUnpacker {
                     }
                     current = name;
                     if (z.isDirectory()) {
-                        if (!name.isEmpty()) sink.mkdirs(name);
+                        // Folders are made as files need them. An empty folder isn't packed again anyway.
+                        if (!name.isEmpty() && !hasOddChars(name) && !RenamedFiles.isInDir(name) && folder.addDir(name)) {
+                            sink.mkdirs(name);
+                        }
                     } else {
-                        // Keep the first of two names that differ only in case (or repeat exactly)
-                        if (!written.add(name.toLowerCase(Locale.ROOT))) {
-                            clashes.add(name);
+                        if (!exact.add(name)) {
+                            duplicates.add(name);
                             continue;
                         }
-                        if (hasOddChars(name)) odd.add(name);
-                        try (InputStream in = zip.getInputStream(z); OutputStream out = sink.create(name)) {
+                        String target = name;
+                        if (hasOddChars(name) || RenamedFiles.isInDir(name)) {
+                            odd.add(name);
+                            target = putAside(name, renamed);
+                        } else if (!folder.addFile(name)) {
+                            clashes.add(name);
+                            target = putAside(name, renamed);
+                        }
+                        try (InputStream in = zip.getInputStream(z); OutputStream out = sink.create(target)) {
                             int n;
                             while ((n = in.read(buf)) > 0) {
                                 out.write(buf, 0, n);
@@ -143,15 +175,75 @@ public final class ApkUnpacker {
                     }
                     if (progress != null && (done % 25 == 0 || done == total)) progress.onProgress(done, total);
                 }
+                if (!renamed.isEmpty()) {
+                    current = RenamedFiles.MAP;
+                    RenamedFiles.write(renamed, sink);
+                }
             } catch (IOException io) {
                 String where = current == null ? "" : " while writing " + current;
                 throw new UnpackException("Couldn't unzip the APK" + where + ". " + friendlyCause(io), io);
             }
-            return new Result(files, bytes, skipped, clashes, odd);
+            return new Result(files, bytes, skipped, duplicates, clashes, odd);
         } catch (ZipException ze) {
             throw new UnpackException("This file isn't a valid APK or zip. It may be damaged or only partly downloaded.", ze);
         } catch (IOException io) {
             throw new UnpackException("Couldn't read the APK. " + friendlyCause(io), io);
+        }
+    }
+
+    /** Picks a safe place in {@link RenamedFiles#DIR} for a file and notes its real name. */
+    private static String putAside(String name, Map<String, String> renamed) {
+        String base = name.substring(name.lastIndexOf('/') + 1);
+        // Each file gets its own numbered folder, so names can't clash there either
+        String stored = (renamed.size() + 1) + "/" + RenamedFiles.safeFileName(base);
+        renamed.put(stored, name);
+        return RenamedFiles.DIR + "/" + stored;
+    }
+
+    /**
+     * Tracks what case-insensitive storage would make of the paths written so far. A path fits if
+     * no earlier file or folder has the same name apart from case, and each of its folders is
+     * spelled the same way as before ("res/Drawable/a.png" would land in an existing
+     * "res/drawable" folder and come back under the wrong name).
+     */
+    static final class CaseFolder {
+        private final Map<String, String> dirs = new HashMap<>();
+        private final Set<String> files = new HashSet<>();
+
+        boolean addFile(String path) {
+            String lower = path.toLowerCase(Locale.ROOT);
+            if (files.contains(lower) || dirs.containsKey(lower) || !parentsFit(path)) return false;
+            addParents(path);
+            files.add(lower);
+            return true;
+        }
+
+        boolean addDir(String path) {
+            String lower = path.toLowerCase(Locale.ROOT);
+            String known = dirs.get(lower);
+            if (known != null) return known.equals(path);
+            if (files.contains(lower) || !parentsFit(path)) return false;
+            addParents(path);
+            dirs.put(lower, path);
+            return true;
+        }
+
+        private boolean parentsFit(String path) {
+            for (int i = path.indexOf('/'); i > 0; i = path.indexOf('/', i + 1)) {
+                String dir = path.substring(0, i);
+                String lower = dir.toLowerCase(Locale.ROOT);
+                if (files.contains(lower)) return false;
+                String known = dirs.get(lower);
+                if (known != null && !known.equals(dir)) return false;
+            }
+            return true;
+        }
+
+        private void addParents(String path) {
+            for (int i = path.indexOf('/'); i > 0; i = path.indexOf('/', i + 1)) {
+                String dir = path.substring(0, i);
+                dirs.putIfAbsent(dir.toLowerCase(Locale.ROOT), dir);
+            }
         }
     }
 
